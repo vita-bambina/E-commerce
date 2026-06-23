@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE `product` ADD COLUMN `color` VARCHAR(191) NULL,
+    ADD COLUMN `quantity` INTEGER NOT NULL DEFAULT 1,
+    ADD COLUMN `size` VARCHAR(191) NULL;

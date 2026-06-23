@@ -1,11 +1,11 @@
 generator client {
   provider = "prisma-client-js"
 }
-
 datasource db {
   provider = "mysql"
-  url = env("DATABASE_URL")
+   url     = env("DATABASE_URL")
 }
+
 
 model cart {
   id         Int      @id @default(autoincrement())
@@ -41,12 +41,17 @@ model orderitem {
 
 model product {
   id          Int      @id @default(autoincrement())
-  name        String
+  title      String
   description String?
   price       Float
   image       String?
   user_id     Int?
   created_at  DateTime @default(now())
+  category   Category @default(others)  
+  
+  quantity    Int     @default(1)
+  size        String?
+  color       String? 
 
   @@index([user_id], map: "Product_user_id_fkey")
 }
@@ -61,9 +66,20 @@ model user {
   password   String?
   created_at DateTime  @default(now())
   role       user_role @default(user)
+
 }
 
 enum user_role {
   user
   admin
+}
+
+enum Category {
+  others
+  all_catalog
+  eco_home_decor 
+  raffia_bags
+  raffia_earrings
+  adire_prints
+  raffia_products
 }
