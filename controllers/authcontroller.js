@@ -3,8 +3,7 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
 const registerUser = async (req, res) => {
-
-   console.log("---REQ BODY:----", req.body);
+  console.log("---REQ BODY:----", req.body);
 
   const { first_name, last_name, email, password, username, tel, role } =
     req.body;
@@ -32,9 +31,6 @@ const registerUser = async (req, res) => {
         role: role || "user",
       },
     });
-
-
-    
 
     console.log("REQ BODY:", req.body);
 
@@ -75,12 +71,162 @@ const loginUser = async (req, res) => {
       { expiresIn: "1d" },
     );
 
+    res.cookie("token", token, {
+      httpOnly: true,
+      secure: false,
+      sameSite: "lax",
+      maxAge: 24 * 60 * 60 * 1000,
+    });
+
     res.json({
       msg: "Login successful",
-      token,
+      user: {
+        id: user.id,
+        first_name: user.first_name,
+        last_name: user.last_name,
+        email: user.email,
+        role: user.role,
+      },
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 };
-module.exports = { registerUser, loginUser };
+
+// get all users
+
+const getAllUsers = async (req, res) => {
+  try {
+    const users = await prisma.user.findMany({
+      select: {
+        id: true,
+        first_name: true,
+        last_name: true,
+        email: true,
+        role: true,
+        created_at: true,
+      },
+    });
+
+    return res.json(users);
+  } catch (err) {
+    console.log("GET USERS ERROR:", err); // IMPORTANT DEBUG LINE
+    return res.status(500).json({ error: err.message });
+  }
+  console.log("USER:", req.user);
+};
+
+// User profile
+
+const getUserProfile = async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+
+    const user = await prisma.user.findUnique({
+      where: {
+        id: id,
+      },
+
+      include: {
+        orders: {
+          orderBy: {
+            created_at: "desc",
+          },
+          take: 5,
+        },
+      },
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        msg: "User not found",
+      });
+    }
+
+    const totalSpent = user.orders.reduce(
+      (total, order) => total + order.total,
+      0,
+    );
+
+    return res.json({
+      id: user.id,
+
+      customerName: `${user.first_name} ${user.last_name}`,
+
+      email: user.email,
+
+      joined: user.created_at,
+
+      signInWith: "Email + Password",
+
+      totalOrders: user.orders.length,
+
+      totalSpent: totalSpent,
+
+      recentOrders: user.orders,
+    });
+  } catch (err) {
+    console.log("GET USER PROFILE ERROR:", err);
+
+    return res.status(500).json({
+      error: err.message,
+    });
+  }
+};
+
+// get me like send the cookie of that user info
+
+const getMe = async (req, res) => {
+  try {
+    const user = await prisma.user.findUnique({
+      where: {
+        id: req.user.id,
+      },
+      select: {
+        id: true,
+        first_name: true,
+        last_name: true,
+        email: true,
+        role: true,
+        created_at: true,
+      },
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        msg: "User not found",
+      });
+    }
+
+    return res.json({
+      user,
+    });
+  } catch (err) {
+    console.log("GET ME ERROR:", err);
+
+    return res.status(500).json({
+      error: err.message,
+    });
+  }
+};
+
+// logout function
+const logout = (req, res) => {
+  res.clearCookie("token", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: false,
+  });
+
+  res.json({
+    msg: "Logged out successfully",
+  });
+};
+
+module.exports = {
+  registerUser,
+  loginUser,
+  getAllUsers,
+  getUserProfile,
+  getMe,logout
+};

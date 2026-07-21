@@ -2,14 +2,19 @@ const express = require("express");
 
 const router = express.Router();
 
-const authMiddleware =
-require("../middleware/authMiddleware");
+const authMiddleware = require("../middleware/authMiddleware");
 
-const { addToCart, getCart} = 
-require("../controllers/cartController");
+const {
+  addToCart,
+  getCart,
+  deleteCart,
+  updateCartQuantity,
+} = require("../controllers/cartController");
 
-router.post( "/add", authMiddleware,addToCart);
+router.post("/add", authMiddleware, addToCart);
 
-router.get( "/getitems", authMiddleware,getCart);
+router.get("/getitems", authMiddleware, getCart);
+router.delete("/:id", authMiddleware, deleteCart);
+router.put("/:id", authMiddleware, updateCartQuantity);
 
 module.exports = router;

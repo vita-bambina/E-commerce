@@ -14,6 +14,8 @@ model cart {
   quantity   Int      @default(1)
   created_at DateTime @default(now())
 
+   product    product  @relation(fields: [product_id], references: [id])
+
   @@index([product_id], map: "Cart_product_id_fkey")
   @@index([user_id], map: "Cart_user_id_fkey")
 }
@@ -24,9 +26,13 @@ model order {
   total      Float
   status     String   @default("pending")
   created_at DateTime @default(now())
+   items      orderitem[]
 
   @@index([user_id], map: "Order_user_id_fkey")
+  user user @relation(fields: [user_id], references: [id])
+  
 }
+
 
 model orderitem {
   id         Int   @id @default(autoincrement())
@@ -35,6 +41,10 @@ model orderitem {
   quantity   Int
   price      Float
   vat        Float
+
+  order      order   @relation(fields: [order_id], references: [id])
+  product    product @relation(fields: [product_id], references: [id])
+
   @@index([order_id], map: "OrderItem_order_id_fkey")
   @@index([product_id], map: "OrderItem_product_id_fkey")
 }
@@ -47,14 +57,52 @@ model product {
   image       String?
   user_id     Int?
   created_at  DateTime @default(now())
-  category   Category @default(others)  
-  
+ categoryId   Int?
+ 
   quantity    Int     @default(1)
   size        String?
   color       String? 
-
+  orderItems  orderitem[]
+  cartItems   cart[]  
+   reviews review[]
+    
   @@index([user_id], map: "Product_user_id_fkey")
+  
+category Category? @relation(fields: [categoryId], references: [id])
 }
+
+model Category {
+  id        Int      @id @default(autoincrement())
+  name      String
+  parentId  Int?
+
+ parent Category? @relation("CategoryHierarchy", fields: [parentId], references: [id])
+
+  children  Category[] @relation("CategoryHierarchy")
+
+  products  product[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+
+model review {
+  id         Int      @id @default(autoincrement())
+  user_id    Int
+  product_id Int
+  rating     Int
+  comment    String?
+  created_at DateTime @default(now())
+
+  user       user     @relation(fields: [user_id], references: [id])
+  product    product  @relation(fields: [product_id], references: [id])
+
+  @@unique([user_id, product_id])
+  @@index([product_id], map: "Review_product_id_fkey")
+  @@index([user_id], map: "Review_user_id_fkey")
+}
+
 
 model user {
   id         Int       @id @default(autoincrement())
@@ -67,6 +115,9 @@ model user {
   created_at DateTime  @default(now())
   role       user_role @default(user)
 
+    orders     order[]
+     reviews review[]
+
 }
 
 enum user_role {
@@ -74,12 +125,3 @@ enum user_role {
   admin
 }
 
-enum Category {
-  others
-  all_catalog
-  eco_home_decor 
-  raffia_bags
-  raffia_earrings
-  adire_prints
-  raffia_products
-}

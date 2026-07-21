@@ -7,7 +7,7 @@ const checkout = async (req, res) => {
     // 1. get cart items
     const cartItems = await prisma.cart.findMany({
       where: { user_id },
-      include: { product: true }
+      include: { product: true },
     });
 
     if (cartItems.length === 0) {
@@ -17,38 +17,94 @@ const checkout = async (req, res) => {
     // 2. calculate total
     let total = 0;
 
-    cartItems.forEach(item => {
+    cartItems.forEach((item) => {
       total += item.product.price * item.quantity;
     });
 
     // 3. create order
     const order = await prisma.order.create({
-      data: { user_id,total}
+      data: { user_id, total },
     });
 
     // 4. create order items
     for (const item of cartItems) {
-      await prisma.order_Item.create({
+      await prisma.orderitem.create({
         data: {
           order_id: order.id,
           product_id: item.product_id,
           quantity: item.quantity,
           price: item.product.price,
-          vat: 0
-        }
+          vat: 0,
+        },
       });
     }
 
     // 5. clear cart
     await prisma.cart.deleteMany({
-      where: { user_id }
+      where: { user_id },
     });
 
-    return res.json({ msg: "Checkout successful" });
-
+    return res.json({
+      msg: "Checkout successful",
+      order,
+    });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
 };
+const getOrders = async (req, res) => {
+  try {
+    const orders = await prisma.order.findMany({
+      include: {
+        user: true,
+        items: {
+          include: {
+            product: true,
+          },
+        },
+      },
+    });
 
-module.exports = { checkout };
+    res.json(orders);
+  } catch (err) {
+    res.status(500).json({
+      error: err.message,
+    });
+  }
+};
+
+const getMyOrders = async (req, res) => {
+  try {
+    const user_id = req.user.id;
+
+    const orders = await prisma.order.findMany({
+      where: {
+        user_id: user_id,
+      },
+
+      include: {
+        items: {
+          include: {
+            product: true,
+          },
+        },
+      },
+
+      orderBy: {
+        created_at: "desc",
+      },
+    });
+
+    return res.json(orders);
+  } catch (err) {
+    console.log("GET MY ORDERS ERROR:", err);
+
+    return res.status(500).json({
+      error: err.message,
+    });
+  }
+};
+
+
+
+module.exports = { checkout, getOrders, getMyOrders };

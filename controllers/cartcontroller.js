@@ -5,19 +5,38 @@ const addToCart = async (req, res) => {
   const user_id = req.user.id;
 
   try {
-    const cartItem = await prisma.cart.create({
-      data: {
+    const existingCart = await prisma.cart.findFirst({
+      where: {
         user_id,
         product_id,
-        quantity
-      }
+      },
     });
+
+    let cartItem;
+
+    if (existingCart) {
+      cartItem = await prisma.cart.update({
+        where: {
+          id: existingCart.id,
+        },
+        data: {
+          quantity: existingCart.quantity + quantity,
+        },
+      });
+    } else {
+      cartItem = await prisma.cart.create({
+        data: {
+          user_id,
+          product_id,
+          quantity,
+        },
+      });
+    }
 
     res.json({
       msg: "Added to cart",
-      cartItem
+      cartItem,
     });
-
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -29,24 +48,66 @@ const getCart = async (req, res) => {
   try {
     const cart = await prisma.cart.findMany({
       where: {
-        user_id
+        user_id,
       },
       include: {
-        product: true   // this replaces SQL JOIN
-      }
+        product: true,
+      },
     });
 
-    const formattedCart = cart.map(item => ({
-      id: item.id,
-      name: item.product.name,
-      price: item.product.price,
-      quantity: item.quantity
-    }));
-
-    res.json(formattedCart);
-
+    res.json(cart);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.log("GET CART ERROR:", err);
+    res.status(500).json({
+      error: err.message,
+    });
   }
 };
-module.exports = {addToCart,getCart};
+// delete cart
+const deleteCart = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    console.log("DELETE CART ID:", id);
+
+    const deleted = await prisma.cart.delete({
+      where: {
+        id: Number(id),
+      },
+    });
+
+    res.status(200).json({
+      message: "deleted",
+      deleted,
+    });
+  } catch (error) {
+    console.log("DELETE ERROR:", error);
+
+    res.status(500).json({
+      message: error.message,
+    });
+  }
+};
+const updateCartQuantity = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { quantity } = req.body;
+
+    const cart = await prisma.cart.update({
+      where: {
+        id: Number(id),
+      },
+
+      data: {
+        quantity: Number(quantity),
+      },
+    });
+
+    res.json(cart);
+  } catch (err) {
+    res.status(500).json({
+      error: err.message,
+    });
+  }
+};
+module.exports = { addToCart, getCart, deleteCart, updateCartQuantity };

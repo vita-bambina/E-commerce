@@ -12,7 +12,7 @@ const addProducts = async (req, res) => {
       description,
       price,
       image,
-      category,
+      categoryId,
       color,
       quantity,
       size,
@@ -29,10 +29,10 @@ const addProducts = async (req, res) => {
               price: parseFloat(product.price),
               image: product.image, // URL string
               user_id,
-              category: product.category,
+              categoryId: Number(product.categoryId),
               color: product.color,
               size: product.size,
-              quantity: product.quantity
+              quantity: product.quantity,
             },
           }),
         ),
@@ -52,10 +52,10 @@ const addProducts = async (req, res) => {
         price: parseFloat(price),
         image, // URL string
         user_id,
-        category,
+        categoryId: Number(categoryId),
         size,
         quantity,
-        color
+        color,
       },
     });
 
@@ -68,16 +68,25 @@ const addProducts = async (req, res) => {
 // GET ALL PRODUCTS
 const getProducts = async (req, res) => {
   try {
-    const { category } = req.query;
+    const { categoryId, limit } = req.query;
+
     const products = await prisma.product.findMany({
-      where: {
-        category: category,
+      where: categoryId ? { categoryId: Number(categoryId) } : {},
+      take: limit ? parseInt(limit) : undefined,
+      include: {
+        category: {
+          include: {
+            parent: {
+              include: {
+                parent: true,
+              },
+            },
+          },
+        },
       },
     });
-    res.json(products);
 
-    // where: category ? { category } : {},
-    // res.json(products);
+    res.json(products);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
